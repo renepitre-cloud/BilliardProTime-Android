@@ -8,7 +8,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unpack project
-        run: base64 -d project.b64 | tar xz
+        run: |
+          test -f project.b64 || { echo "project.b64 not uploaded yet"; exit 1; }
+          base64 -d project.b64 | tar xJ
+      - name: Draw app icons
+        run: |
+          pip install --quiet pillow numpy
+          python3 gen_icons.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

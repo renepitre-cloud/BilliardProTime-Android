@@ -2,6 +2,8 @@ name: Build Android app
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,10 +13,14 @@ jobs:
         run: |
           test -f project.b64 || { echo "project.b64 not uploaded yet"; exit 1; }
           base64 -d project.b64 | tar xJ
-      - name: Draw app icons
+      - name: Draw app icons and add the BilliardProTime screen
         run: |
           pip install --quiet pillow numpy
           python3 gen_icons.py
+      - name: Version number (every build is newer)
+        run: |
+          echo "BPT_CODE=$((100 + GITHUB_RUN_NUMBER))" >> $GITHUB_ENV
+          echo "BPT_NAME=2.$GITHUB_RUN_NUMBER" >> $GITHUB_ENV
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -30,3 +36,12 @@ jobs:
         with:
           name: BilliardProTime-apk
           path: BilliardProTime.apk
+      - name: Publish the update for the tablets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          printf '{"versionCode":%s,"versionName":"%s","apk":"https://github.com/%s/releases/download/v%s/BilliardProTime.apk"}\n' \
+            "$BPT_CODE" "$BPT_NAME" "$GITHUB_REPOSITORY" "$BPT_CODE" > version.json
+          cat version.json
+          gh release create "v$BPT_CODE" BilliardProTime.apk version.json --title "BilliardProTime $BPT_NAME" --notes "${MSG:-New build}" --latest
